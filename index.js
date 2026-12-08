@@ -4,15 +4,16 @@ const cors = require('cors');
 const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
+
+// CORS Configuration (Sabse Important - Vercel se connect karne ke liye)
 const corsOptions = {
-  origin: 'https://briefready-frontend-lake.vercel.app', // Tumhara Vercel URL
+  origin: '*', // Abhi ke liye sab allow kar rahe hain
   methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  credentials: true
+  allowedHeaders: ['Content-Type', 'Authorization']
 };
 
 app.use(cors(corsOptions));
-app.options('*', cors(corsOptions)); // Preflight requests handle karne ke liye (Sabse Important)
+app.options('*', cors(corsOptions)); // Preflight requests handle karne ke liye
 app.use(express.json());
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -44,7 +45,6 @@ app.post('/api/analyze', async (req, res) => {
     "${request}"
   `;
 
-  // Models ki list (Fallback ke liye agar ek fail ho toh dusra try kare)
   const modelsToTry = [
     'gemini-3.5-flash-lite', 
     'gemini-3.5-flash', 
@@ -69,16 +69,14 @@ app.post('/api/analyze', async (req, res) => {
       const parsedData = JSON.parse(responseText);
       
       console.log(`✅ Success with model: ${modelName}`);
-      return res.json(parsedData); // Agar success, toh yahin se return kar jao
+      return res.json(parsedData); 
 
     } catch (error) {
       console.error(`❌ Model ${modelName} failed:`, error.message);
       lastError = error;
-      // Agar error 503 (High demand) ya 404 (Not found) hai, toh loop agla model try karega
     }
   }
 
-  // Agar saare models fail ho jayein
   console.error("=== ALL MODELS FAILED ===", lastError?.message);
   res.status(500).json({ error: "AI is currently experiencing high demand. Please try again in a minute." });
 });
