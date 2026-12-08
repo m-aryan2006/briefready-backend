@@ -5,15 +5,21 @@ const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 
-// CORS Configuration (Sabse Important - Vercel se connect karne ke liye)
-const corsOptions = {
-  origin: '*', // Abhi ke liye sab allow kar rahe hain
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-};
+// CORS Setup - Sabse Open Tarika
+app.use(cors({
+  origin: '*', 
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+}));
 
-app.use(cors(corsOptions));
-app.options('*', cors(corsOptions)); // Preflight requests handle karne ke liye
+// Preflight (OPTIONS) request ko handle karna
+app.options('*', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.sendStatus(200);
+});
+
 app.use(express.json());
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -24,10 +30,6 @@ app.post('/api/analyze', async (req, res) => {
   }
 
   const { request } = req.body;
-
-  if (request.length < 10) {
-    return res.status(400).json({ error: "Request is too short to analyze." });
-  }
 
   const prompt = `
     You are an expert project manager. Analyze the following project request and return a strictly formatted JSON object.
@@ -45,41 +47,26 @@ app.post('/api/analyze', async (req, res) => {
     "${request}"
   `;
 
-  const modelsToTry = [
-    'gemini-3.5-flash-lite', 
-    'gemini-3.5-flash', 
-    'gemini-3.1-flash-lite'
-  ];
-
-  let lastError = null;
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'];
 
   for (const modelName of modelsToTry) {
     try {
-      console.log(`Trying model: ${modelName}...`);
-      
       const response = await ai.models.generateContent({
         model: modelName,
         contents: prompt,
-        config: {
-          responseMimeType: "application/json"
-        }
+        config: { responseMimeType: "application/json" }
       });
 
-      const responseText = response.text;
-      const parsedData = JSON.parse(responseText);
-      
-      console.log(`✅ Success with model: ${modelName}`);
+      const parsedData = JSON.parse(response.text);
       return res.json(parsedData); 
 
     } catch (error) {
-      console.error(`❌ Model ${modelName} failed:`, error.message);
-      lastError = error;
+      console.error(`Model ${modelName} failed:`, error.message);
     }
   }
 
-  console.error("=== ALL MODELS FAILED ===", lastError?.message);
-  res.status(500).json({ error: "AI is currently experiencing high demand. Please try again in a minute." });
+  res.status(500).json({ error: "AI is busy. Please try again." });
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Backend running on http://localhost:${PORT}`));
+app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
