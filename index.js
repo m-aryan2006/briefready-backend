@@ -5,21 +5,21 @@ const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 
-// 1. Strict CORS Middleware (Sabse Pehle)
-app.use((req, res, next) => {
-  res.header("Access-Control-Allow-Origin", "*");
-  res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE");
-  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
-  
-  // Preflight (OPTIONS) request ko turant 200 OK bhej do
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  next();
+// 1. CORS Setup (Sabse strict aur safe)
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
+// 2. OPTIONS request ko handle karna (Preflight Fix)
+app.options('*', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.status(200).send();
 });
 
-// 2. Express CORS (Backup)
-app.use(cors());
 app.use(express.json());
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -69,7 +69,7 @@ app.post('/api/analyze', async (req, res) => {
     }
   }
 
-  console.error("=== ALL MODELS FAILED ===", lastError?.message);
+  // Agar sab fail ho jaye
   res.status(500).json({ error: "AI is currently experiencing high demand. Please try again in a minute." });
 });
 
