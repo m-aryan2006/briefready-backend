@@ -5,21 +5,21 @@ const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 
-// CORS Setup - Sabse Open Tarika
-app.use(cors({
-  origin: '*', 
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
-
-// Preflight (OPTIONS) request ko handle karna
-app.options('*', (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.sendStatus(200);
+// 1. Strict CORS Middleware (Sabse Pehle)
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS, PUT, DELETE");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization");
+  
+  // Preflight (OPTIONS) request ko turant 200 OK bhej do
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  next();
 });
 
+// 2. Express CORS (Backup)
+app.use(cors());
 app.use(express.json());
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -48,9 +48,11 @@ app.post('/api/analyze', async (req, res) => {
   `;
 
   const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.1-flash-lite'];
+  let lastError = null;
 
   for (const modelName of modelsToTry) {
     try {
+      console.log(`Trying model: ${modelName}...`);
       const response = await ai.models.generateContent({
         model: modelName,
         contents: prompt,
@@ -58,14 +60,17 @@ app.post('/api/analyze', async (req, res) => {
       });
 
       const parsedData = JSON.parse(response.text);
+      console.log(`✅ Success with model: ${modelName}`);
       return res.json(parsedData); 
 
     } catch (error) {
-      console.error(`Model ${modelName} failed:`, error.message);
+      console.error(`❌ Model ${modelName} failed:`, error.message);
+      lastError = error;
     }
   }
 
-  res.status(500).json({ error: "AI is busy. Please try again." });
+  console.error("=== ALL MODELS FAILED ===", lastError?.message);
+  res.status(500).json({ error: "AI is currently experiencing high demand. Please try again in a minute." });
 });
 
 const PORT = process.env.PORT || 5000;
