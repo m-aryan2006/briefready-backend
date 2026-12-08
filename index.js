@@ -5,9 +5,9 @@ const { GoogleGenAI } = require('@google/genai');
 
 const app = express();
 app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST'],
-  allowedHeaders: ['Content-Type']
+  origin: '*', // Abhi ke liye sabko allow kar rahe hain
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json());
 
